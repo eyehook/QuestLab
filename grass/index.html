@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grass | QuestLab</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body class="benchmark">
+  <div id="view" aria-label="Grass meadow"></div>
+  <aside>
+    <nav><a href="../">← QuestLab</a></nav>
+    <h1>Grass</h1>
+    <p id="status" role="status"></p>
+    <div class="actions">
+      <button id="vr" disabled>Enter VR</button>
+      <button id="position">Reset position</button>
+    </div>
+    <details open>
+      <summary>Grass settings</summary>
+      <div id="settings"></div>
+      <div class="actions">
+        <button id="apply">Apply configuration</button>
+        <button id="defaults">Safe defaults</button>
+      </div>
+      <p id="active"></p>
+    </details>
+    <details id="performance" open>
+      <summary>Performance statistics</summary>
+      <dl id="stats"></dl>
+      <button id="reset-stats">Reset statistics</button>
+    </details>
+    <p>WASD to move. Drag the meadow to look.</p>
+  </aside>
+</body>
+</html>

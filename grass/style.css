@@ -1,0 +1,25 @@
+body.benchmark { margin: 0; }
+#view { position: fixed; inset: 0; }
+#view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+aside {
+  position: relative;
+  margin: .75rem;
+  padding: .8rem 1rem;
+  max-width: 20rem;
+  max-height: calc(100dvh - 3.25rem);
+  overflow: auto;
+  background: #18241df5;
+  border: 1px solid #405440;
+  border-radius: .5rem;
+  font-size: .875rem;
+}
+aside h1 { font-size: 2.2rem; }
+aside p { margin-block: .5rem; }
+#status:empty { display: none; }
+details { margin-block: .65rem; }
+summary { cursor: pointer; font-weight: 650; }
+#settings, dl { margin-block: .45rem; }
+#settings label, dl div { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+button, select { font: inherit; }
