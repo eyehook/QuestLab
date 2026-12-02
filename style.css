@@ -1,0 +1,45 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #edf4eb;
+  background: #141b16;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 42rem;
+  margin-inline: auto;
+  padding: clamp(2rem, 8vw, 6rem) 1.25rem;
+}
+
+h1 {
+  font-size: clamp(2.75rem, 9vw, 5rem);
+  line-height: 1;
+  margin-block: 0.4em 0.25em;
+}
+
+h2 {
+  margin-block: 2rem 0.5rem;
+}
+
+p, .project span {
+  color: #bccabb;
+}
+
+a {
+  color: #b8e994;
+}
+
+.project {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1rem 1.25rem;
+  background: #202c22;
+  border: 1px solid #405440;
+  border-radius: 0.75rem;
+  text-decoration: none;
+}
+
+.project:hover, .project:focus-visible {
+  border-color: currentColor;
+}
