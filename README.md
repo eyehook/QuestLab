@@ -6,6 +6,15 @@ QuestLab contains independent Three.js and WebGL 2 benchmarks for Meta Quest 3. 
 
 Serve the repository root with `python3 -m http.server 8000` and open `http://localhost:8000/`. There is no build step. Three.js r180 is vendored under its MIT license.
 
+## Preview on Quest over USB
+
+Connect an unlocked Quest with USB debugging enabled, then double-click
+`Start-VR.command` in Finder. It uses Python 3 and ADB from Meta Quest Developer
+Hub or Android platform-tools. Open `http://localhost:8080/grass/` in Quest
+Browser and select **Enter VR**. Keep the cable connected and the launcher
+window open. Press Control-C to stop it. Close CodexTest's launcher first if
+it is using port 8080.
+
 ## Deploy to GitHub Pages
 
 In the repository's Pages settings, select **Deploy from a branch**, then **main** and **/ (root)**. Open the published site over HTTPS in Quest Browser and follow the Grass link. Grass also lives at `/QuestLab/grass/` on the project site. Immersive WebXR requires a secure context. The desktop loop runs on localhost, but a Quest visiting your computer's plain HTTP LAN address cannot enter VR.
