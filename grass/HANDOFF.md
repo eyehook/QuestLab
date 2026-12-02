@@ -4,7 +4,7 @@ Grass is QuestLab's first WebXR benchmark. Open [the entry page](index.html) at 
 
 ## Current benchmark
 
-The default meadow is 100 × 100 m with 100,000 seeded, instanced triangle blades and GPU wind. Count, field dimensions, and blade dimensions can be changed independently. **Apply configuration** rebuilds the meadow, and **Safe defaults** or reload restores the original workload. The full field is submitted every frame. Use **Reset position** and consistent panel visibility for comparisons.
+The default meadow is 100 × 100 m with 100,000 seeded, instanced triangle blades and GPU wind. Count, field dimensions, and blade dimensions can be changed independently. **Apply configuration** rebuilds the meadow, and **Safe defaults** or reload restores the original workload. The full field is submitted every frame. Use **Reset position** and consistent panel visibility for comparisons. VR thumbstick locomotion moves smoothly at up to 5 m/s and turns at up to 90°/s around the physical head position. Desktop WASD moves at 5 m/s.
 
 ## Where to work
 
@@ -22,6 +22,6 @@ Desktop Chrome confirmed that switching from 100,000 to 10,000 blades reduced su
 1. Serve the checkout from its root and open `/grass/` in desktop Chrome. With the default configuration, expect 100,002 submitted triangles per frame (100,000 blades and two ground triangles).
 2. Select 10,000 blades. Confirm the active workload changes only after **Apply configuration**, then expect 10,002 submitted triangles. Change the field width and disable wind, then apply again. The count should stay at 10,000.
 3. Apply **Safe defaults** and repeat a few times. Expect the starting workload to return and the reported geometry and texture counts to stay stable.
-4. On Quest, use the USB launcher and test immersive entry, both controller panels, movement, snap turning, and position reset. Check position reset after physically moving off center. Record headset and browser details with any performance measurements.
+4. On Quest, use the USB launcher and test immersive entry, both controller panels, smooth movement, smooth turning, and position reset. Check position reset after physically moving off center. Record headset and browser details with any performance measurements.
 
 The version displayed on the page is maintained in [grass/index.html](index.html). Bump that value and refresh this handoff when preparing a Grass update for GitHub.

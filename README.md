@@ -21,8 +21,8 @@ In the repository's Pages settings, select **Deploy from a branch**, then **main
 
 ## Controls
 
-- Desktop: use WASD to walk, drag the meadow to look, and use the settings sidebar. The left and right arrow keys also turn the camera.
-- Quest: select **Enter VR**. Use the left thumbstick to walk and the right thumbstick to snap turn. Press A or click the right stick to toggle settings. Aim with either controller and use the trigger. Press X or click the left stick to toggle statistics independently.
+- Desktop: use WASD to walk at 5 m/s, drag the meadow to look, and use the settings sidebar. The left and right arrow keys also turn the camera.
+- Quest: select **Enter VR**. Use the left thumbstick to walk smoothly at up to 5 m/s and the right thumbstick to turn smoothly at up to 90°/s. Press A or click the right stick to toggle settings. Aim with either controller and use the trigger. Press X or click the left stick to toggle statistics independently.
 - Edit settings, then choose **Apply configuration** to rebuild the field. Count, field dimensions and blade dimensions are independent. Check the active readout before recording results.
 - **Reset position** returns you to the observation point. **Reset statistics** clears the measurement window. **Safe defaults** restores the initial 100,000-blade, 100 × 100 m field. Reloading also restores the initial settings.
 

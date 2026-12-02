@@ -2,7 +2,7 @@
 
 ## Start here
 
-QuestLab contains independent, buildless Three.js and WebXR benchmarks for Meta Quest 3. Check Git status and read the [README](README.md) and relevant modules before editing. The [root index](index.html) lists the available benchmarks. [Grass](grass/index.html) is served at `/grass/`, with its runtime in [grass/src/](grass/src/). The original `/projects/grass/` route redirects to it.
+QuestLab contains independent, buildless Three.js and WebXR benchmarks for Meta Quest 3. Check Git status and read the [README](README.md) and relevant modules before editing. The [root index](index.html) lists the available benchmarks. [Grass](grass/index.html) is served at `/grass/`, with its runtime in [grass/src/](grass/src/).
 
 QuestLab is the complete development checkout. Start at its repository root and use its own source and history. All browser dependencies are bundled locally. The USB launcher requires Python 3 and ADB. See the README for both preview paths.
 
@@ -20,6 +20,10 @@ Whenever a subproject is updated and pushed to GitHub, refresh its handoff befor
 
 Maintain an independent `major.minor.patch` version for each subproject. Increment the patch number with each subproject update. Display the current version as visible text on the subproject's web page and update it alongside the change.
 
+## Movement preferences
+
+Prefer smooth thumbstick turning at up to 90°/s and smooth movement at up to 5 m/s in VR. Use 5 m/s for desktop walking.
+
 ## XR coordinate spaces
 
 Check coordinate spaces when editing locomotion, reset or teleport, controller rays, world-space UI, camera effects, or positional audio.
@@ -27,7 +31,7 @@ Check coordinate spaces when editing locomotion, reset or teleport, controller r
 - Raw WebXR viewer and controller poses are relative to the active XR reference space. Compose them with the current player rig world transform exactly once before using them with world-space objects. For an unscaled rig, use `rig.localToWorld(localPosition)` on a copy for position, and multiply the rig world quaternion by the local orientation. Preserve physical head offset, rig yaw, and any configured height offset.
 - Avoid `renderer.xr.getCamera().getWorldPosition()` and `getWorldQuaternion()` for the player's world pose. Three.js's internal XR camera is unparented and its world matrix is renderer-managed. Ordinary Object3D world getters can rebuild that matrix without the rig transform, and the render-time update can lag application work. Prefer the current XR frame's viewer pose composed with the rig when exact same-frame tracking matters. Use the normal camera's world pose for desktop.
 - A controller parented to the rig already inherits its transform through `matrixWorld`. Update the controller and target world matrices before a raycast, and compare both in world space. Apply the same rule to audio listeners and sources.
-- Resolve movement, snap turns, and teleports before updating dependent poses for the frame. Preserve the physical head position as the pivot when snap turning, and account for the physical head offset when restoring an observation position.
+- Resolve movement, turns, and teleports before updating dependent poses for the frame. Preserve the physical head position as the pivot when turning in XR, and account for the physical head offset when restoring an observation position.
 - A WebXR orientation is a plain object with `x`, `y`, `z`, and `w`. Copy its components into a Three.js Quaternion before multiplying.
 - Validate translated and rotated rigs, a nonzero physical head offset, head rotation, any configured height offset, same-frame movement or reset, and the desktop path. Use headset checks for stereo alignment and controller interaction.
 

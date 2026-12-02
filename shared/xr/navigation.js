@@ -1,13 +1,13 @@
 import * as THREE from '../vendor/three-r180/three.module.js'
 
-export function createNavigation(renderer, rig, camera, spawn) {
+export function createNavigation(renderer, rig, camera, spawn, { moveSpeed, xrTurnSpeed }) {
   const forward = new THREE.Vector3()
   const offset = new THREE.Vector3()
   const head = new THREE.Vector3()
   const up = new THREE.Vector3(0, 1, 0)
   const orientation = new THREE.Quaternion()
+  const rigOrientation = new THREE.Quaternion()
   const keys = new Set()
-  let snapReady = true
   function reset() {
     rig.rotation.y = 0
     rig.position.copy(spawn)
@@ -39,16 +39,17 @@ export function createNavigation(renderer, rig, camera, spawn) {
 
   return {
     reset,
-    update(dt) {
+    update(dt, xrFrame) {
       const session = renderer.xr.getSession()
       let strafe = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
       let advance = Number(keys.has('KeyW')) - Number(keys.has('KeyS'))
       let turn = 0
-      let view = camera
+      let viewerTransform
       if (session) {
         strafe = 0
         advance = 0
-        view = renderer.xr.getCamera()
+        viewerTransform = xrFrame?.getViewerPose(renderer.xr.getReferenceSpace())?.transform
+        if (!viewerTransform) return
         for (const source of session.inputSources) {
           const axes = source.gamepad?.axes
           if (!axes || axes.length < 2) continue
@@ -58,28 +59,30 @@ export function createNavigation(renderer, rig, camera, spawn) {
             strafe = Math.abs(x) > .18 ? x : 0
             advance = Math.abs(y) > .18 ? -y : 0
           }
-          if (source.handedness === 'right') turn = x
+          if (source.handedness === 'right' && Math.abs(x) > .18) turn = x
         }
       } else {
         rig.rotation.y += (Number(keys.has('ArrowLeft')) - Number(keys.has('ArrowRight'))) * dt * 1.6
       }
 
-      if (Math.abs(turn) < .25) snapReady = true
-      if (snapReady && Math.abs(turn) > .65) {
-        snapReady = false
-        const angle = -Math.sign(turn) * Math.PI / 6
-        rig.localToWorld(head.copy(view.position))
+      if (turn) {
+        const angle = -turn * xrTurnSpeed * dt
+        rig.localToWorld(head.copy(viewerTransform.position))
         offset.subVectors(head, rig.position)
         rig.rotation.y += angle
         rig.position.add(head.sub(rig.position).sub(offset.applyAxisAngle(up, angle)))
       }
       if (!strafe && !advance) return
-      if (session) rig.getWorldQuaternion(orientation).multiply(view.quaternion)
-      else view.getWorldQuaternion(orientation)
+      if (viewerTransform) {
+        orientation.copy(viewerTransform.orientation)
+        orientation.premultiply(rig.getWorldQuaternion(rigOrientation))
+      } else {
+        camera.getWorldQuaternion(orientation)
+      }
       forward.set(0, 0, -1).applyQuaternion(orientation)
       forward.y = 0
       forward.normalize()
-      const speed = 4 * dt / Math.max(1, Math.hypot(strafe, advance))
+      const speed = moveSpeed * dt / Math.max(1, Math.hypot(strafe, advance))
       rig.position.x += (forward.x * advance - forward.z * strafe) * speed
       rig.position.z += (forward.z * advance + forward.x * strafe) * speed
     },

@@ -33,7 +33,10 @@ function start() {
   ground.position.y = -.001
   scene.add(ground)
   const monitor = createMonitor(renderer)
-  const navigation = createNavigation(renderer, rig, camera, new THREE.Vector3(0, 0, 12))
+  const navigation = createNavigation(renderer, rig, camera, new THREE.Vector3(0, 0, 12), {
+    moveSpeed: 5,
+    xrTurnSpeed: Math.PI / 2,
+  })
   const draft = { ...defaults }
   let active, field, lastFrame, queued, settingsHeld = false, statsHeld = false
   const sync = bindSettings(byId('settings'), draft)
@@ -236,7 +239,7 @@ function start() {
     const updateStart = performance.now()
     const dt = lastFrame === undefined ? 0 : Math.min(.05, Math.max(0, (time - lastFrame) / 1000))
     lastFrame = time
-    navigation.update(dt)
+    navigation.update(dt, xrFrame)
     field.uniforms.time.value = time / 1000
     if (xrFrame) {
       let showSettings = false
