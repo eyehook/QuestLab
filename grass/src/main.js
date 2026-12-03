@@ -38,19 +38,26 @@ function start() {
     xrTurnSpeed: Math.PI / 2,
   })
   const draft = { ...defaults }
-  let active, field, lastFrame, queued, settingsHeld = false, statsHeld = false
+  let active, field, lastFrame, queued, measureAfter, settingsHeld = false, statsHeld = false
   const sync = bindSettings(byId('settings'), draft)
   const sizeText = (config) => `${config.width} × ${config.length} m`
-  const activeText = () => `${display(active.count)} blades · ${sizeText(active)} · H ${active.height} / W ${active.bladeWidth} cm · Wind ${active.wind ? active.strength + '%' : 'off'}`
+  const activeText = () => `${display(active.count)} blades · ${active.triangles} tri/blade · ${sizeText(active)} · H ${active.height} / W ${active.bladeWidth} cm · Wind ${active.wind ? active.strength + '%' : 'off'}`
   function apply(config) {
-    const next = createField(config)
-    field?.dispose()
-    field = next
+    if (!field || ['count', 'length', 'width', 'height', 'bladeWidth'].some((key) => active[key] !== config[key])) {
+      const next = createField(config)
+      field?.dispose()
+      field = next
+      ground.scale.set(config.width, config.length, 1)
+      scene.add(field.mesh)
+    } else if (active.triangles !== config.triangles) {
+      field.setTriangles(config.triangles)
+    }
+    field.uniforms.windStrength.value = config.wind ? config.strength / 100 : 0
+    if (active?.foveation !== config.foveation) renderer.xr.setFoveation(config.foveation / 100)
     active = { ...config }
-    ground.scale.set(config.width, config.length, 1)
-    scene.add(field.mesh)
-    byId('active').textContent = `Active: ${activeText()}`
-    monitor.reset()
+    measureAfter = Infinity
+    timing = {}
+    byId('active').textContent = `Active: ${activeText()} · XR foveation ${active.foveation}%`
   }
 
   function resetPosition() {
@@ -77,20 +84,26 @@ function start() {
     ['Close settings', () => { settings.mesh.visible = false }],
   ]
   const format = (value, unit = 'ms') => value == null ? 'N/A' : `${value.toFixed(2)} ${unit}`
+  let timing = monitor.stats
   const report = [
-    ['Application FPS', () => format(monitor.stats.fps, 'FPS')],
+    ['Application FPS', () => format(timing.fps, 'FPS')],
     ['XR refresh rate', () => format(renderer.xr.getSession()?.frameRate, 'Hz')],
-    ['Mean frame interval', () => format(monitor.stats.interval)],
-    ['95th percentile', () => format(monitor.stats.p95)],
-    ['99th percentile', () => format(monitor.stats.p99)],
-    ['CPU update', () => format(monitor.stats.update)],
-    ['CPU render submission', () => format(monitor.stats.submission)],
-    ['GPU execution', () => format(monitor.stats.gpu)],
+    ['Mean frame interval', () => format(timing.interval)],
+    ['95th percentile', () => format(timing.p95)],
+    ['99th percentile', () => format(timing.p99)],
+    ['CPU update', () => format(timing.update)],
+    ['CPU render submission', () => format(timing.submission)],
+    ['GPU execution', () => format(timing.gpu)],
     ['Draw calls', () => display(renderer.info.render.calls)],
     ['Submitted triangles', () => display(renderer.info.render.triangles)],
     ['Geometries', () => display(renderer.info.memory.geometries)],
     ['Textures', () => display(renderer.info.memory.textures)],
-    ['Grass instance buffers', () => `${(field.bytes / 1048576).toFixed(2)} MiB`],
+    ['Active blades', () => display(active.count)],
+    ['Triangles per blade', () => display(active.triangles)],
+    ['Unique vertices per blade', () => display(field.mesh.geometry.attributes.position.count)],
+    ['Logical grass triangles', () => display(active.count * active.triangles)],
+    ['Logical grass vertices', () => display(active.count * field.mesh.geometry.attributes.position.count)],
+    ['Grass geometry + instance buffers', () => `${(field.bytes / 1048576).toFixed(2)} MiB`],
   ]
   const values = report.map(([label]) => {
     const row = document.createElement('div')
@@ -102,23 +115,25 @@ function start() {
     return value
   })
 
-  const stats = createPanel(600, 535, .92, (ctx) => {
+  const stats = createPanel(700, 70 + report.length * 35, 1.05, (ctx) => {
     ctx.fillText('Performance', 22, 29)
     for (const [index, [label, read]] of report.entries()) {
       const y = 70 + index * 35
       ctx.textAlign = 'left'
       ctx.fillText(label, 22, y)
       ctx.textAlign = 'right'
-      ctx.fillText(read(), 578, y)
+      ctx.fillText(read(), 678, y)
     }
     ctx.textAlign = 'left'
   })
   const rowHeight = 42
-  const rowStart = 104
-  const settings = createPanel(800, 672, 1.2, (ctx) => {
+  const rowStart = 124
+  const settingsHeight = rowStart + (controls.length + actions.length) * rowHeight + 22
+  const settings = createPanel(800, settingsHeight, 1.2, (ctx) => {
     ctx.fillText('Grass settings', 22, 27)
     ctx.font = '20px system-ui'
     ctx.fillText('Active: ' + activeText(), 22, 61, 756)
+    ctx.fillText(`Active XR foveation: ${active.foveation}%`, 22, 91)
     ctx.font = '24px system-ui'
     for (const [index, control] of controls.entries()) {
       const y = rowStart + index * rowHeight + rowHeight / 2
@@ -147,8 +162,8 @@ function start() {
     settings.mesh.rotation.y = yaw
     stats.mesh.position.copy(settings.mesh.position)
     if (settings.mesh.visible) {
-      stats.mesh.position.x += -direction.z * 1.12
-      stats.mesh.position.z += direction.x * 1.12
+      stats.mesh.position.x += -direction.z * 1.16
+      stats.mesh.position.z += direction.x * 1.16
     }
     stats.mesh.rotation.y = yaw
   }
@@ -170,7 +185,7 @@ function start() {
   }
 
   function activate(u, v) {
-    const row = Math.floor((v * 672 - rowStart) / rowHeight)
+    const row = Math.floor((v * settingsHeight - rowStart) / rowHeight)
     if (row < 0) return
     const control = controls[row]
     if (control) {
@@ -200,7 +215,6 @@ function start() {
   document.addEventListener('visibilitychange', () => monitor.reset())
   renderer.xr.addEventListener('sessionstart', () => {
     navigation.reset()
-    renderer.xr.setFoveation(0)
     lastFrame = undefined
     monitor.reset()
   })
@@ -257,6 +271,21 @@ function start() {
       for (const pointer of pointers) pointer()
     }
     const update = performance.now() - updateStart
+    if (measureAfter !== undefined) {
+      if (performance.now() < measureAfter) {
+        renderer.info.reset()
+        renderer.render(scene, camera)
+        if (measureAfter === Infinity) {
+          for (const [index, [, read]] of report.entries()) values[index].textContent = read()
+          if (stats.mesh.visible) stats.draw()
+          measureAfter = performance.now() + 500
+        }
+        return
+      }
+      monitor.reset()
+      measureAfter = undefined
+      timing = monitor.stats
+    }
     monitor.beginRender()
     const renderStart = performance.now()
     renderer.render(scene, camera)

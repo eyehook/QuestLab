@@ -23,12 +23,15 @@ In the repository's Pages settings, select **Deploy from a branch**, then **main
 
 - Desktop: use WASD to walk at 5 m/s, drag the meadow to look, and use the settings sidebar. The left and right arrow keys also turn the camera.
 - Quest: select **Enter VR**. Use the left thumbstick to walk smoothly at up to 5 m/s and the right thumbstick to turn smoothly at up to 90°/s. Press A or click the right stick to toggle settings. Aim with either controller and use the trigger. Press X or click the left stick to toggle statistics independently.
-- Edit settings, then choose **Apply configuration** to rebuild the field. Count, field dimensions and blade dimensions are independent. Check the active readout before recording results.
+- Edit settings, then choose **Apply configuration** to activate the draft. Count, field dimensions, blade dimensions, and triangles per blade are independent. Choose 1, 3, 5, 7, or 9 triangles per blade. Safe defaults and reload use one triangle per blade. Check the active readout before recording results.
+- **XR foveation** requests fixed foveation from 0% (off) to 100% (maximum) in supported XR sessions. Desktop preview is unaffected. Safe defaults and reload request 0%.
 - **Reset position** returns you to the observation point. **Reset statistics** clears the measurement window. **Safe defaults** restores the initial 100,000-blade, 100 × 100 m field. Reloading also restores the initial settings.
 
 ## Implementation and measurement
 
-Grass-specific controls, seeded placement, and shaders live in `grass/src/`. Shared modules handle XR entry, navigation, controller panels and profiling. Grass uses an opaque, double-sided triangle per blade, with one matrix and one RGB color per instance. The memory estimate reports those attribute buffers only. Wind displaces tips in the vertex shader. The full field is submitted every frame, and XR foveation is set to zero where the runtime honors it.
+Grass-specific controls, seeded placement, and shaders live in `grass/src/`. Shared modules handle XR entry, navigation, controller panels and profiling. Grass uses an opaque, double-sided indexed ribbon with one matrix and one RGB color per instance. Each segmentation level samples the same tapered silhouette and GPU bending curve. More segments follow the curve more closely. With wind off, blades retain their resting curvature. Changing segmentation keeps the existing instance buffers and seeded distribution. The full field is submitted every frame.
+
+Logical grass totals count triangles and unique geometry vertices across all blades before stereo rendering. The logical vertex total describes the indexed geometry workload. Actual shader invocations depend on the GPU and its vertex reuse. The memory estimate covers the grass geometry attributes, indices, and instance buffers. Timing collection resumes 500 ms after the first render following an apply.
 
 Frame intervals and CPU times use up to 240 recent frames. The readout refreshes about twice per second. CPU submission measures the renderer call from JavaScript. GPU execution averages completed, non-disjoint WebGL timer queries for each reporting period, when the browser exposes them. It excludes the XR compositor. Unsupported or unavailable GPU samples appear as N/A. Draw calls and triangles include the ground, all eye views, and visible XR UI. Hide the XR panels when comparing runs and use the same observation point. A display-rate cap can hold FPS constant even as render cost rises.
 

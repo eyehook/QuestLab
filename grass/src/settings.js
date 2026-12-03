@@ -1,13 +1,15 @@
-import { presets } from './field.js'
+import { presets, triangleCounts } from './field.js'
 
 export const controls = [
   { key: 'count', label: 'Blades', values: presets },
+  { key: 'triangles', label: 'Triangles per blade', values: triangleCounts },
   { key: 'length', label: 'Field length (m)', min: 10, max: 500, step: 10 },
   { key: 'width', label: 'Field width (m)', min: 10, max: 500, step: 10 },
   { key: 'height', label: 'Blade height (cm)', min: 5, max: 100, step: 1 },
   { key: 'bladeWidth', label: 'Blade width (cm)', min: 1, max: 20, step: 1 },
   { key: 'wind', label: 'Wind', values: [false, true] },
   { key: 'strength', label: 'Wind strength (%)', min: 0, max: 100, step: 5 },
+  { key: 'foveation', label: 'XR foveation (%)', min: 0, max: 100, step: 5 },
 ]
 
 export function display(value) {
