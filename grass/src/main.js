@@ -1,10 +1,11 @@
 import * as THREE from '../../shared/vendor/three-r180/three.module.js'
 import { createMonitor } from '../../shared/profiling/monitor.js'
-import { createNavigation } from '../../shared/xr/navigation.js'
+import { createNavigation } from '../../shared/xr/navigation.js?v=0.1.6'
 import { bindVRButton } from '../../shared/xr/session.js'
-import { createPanel, createPanelPointer } from '../../shared/ui/panel.js'
+import { HTMLRenderer, XRRenderer } from '../../shared/vendor/tactile-0.1.23/index.js'
+import { createPanel, createXRPanelPointer } from '../../shared/ui/panel.js?v=0.1.6'
 import { createField, defaults } from './field.js'
-import { bindSettings, controls, display, shift } from './settings.js'
+import { createSettings, display } from './settings.js?v=0.1.8'
 
 const byId = (id) => document.getElementById(id)
 try {
@@ -37,11 +38,23 @@ function start() {
     moveSpeed: 5,
     xrTurnSpeed: Math.PI / 2,
   })
-  const draft = { ...defaults }
-  let active, field, lastFrame, queued, measureAfter, settingsHeld = false, statsHeld = false
-  const sync = bindSettings(byId('settings'), draft)
-  const sizeText = (config) => `${config.width} × ${config.length} m`
-  const activeText = () => `${display(active.count)} blades · ${active.triangles} tri/blade · ${sizeText(active)} · H ${active.height} / W ${active.bladeWidth} cm · Wind ${active.wind ? active.strength + '%' : 'off'}`
+  let active, field, lastFrame, queued, measureAfter
+  let settingsHeld = false, statsHeld = false, resetPending = false
+  const settingsModel = createSettings({
+    apply: (config) => { queued = config },
+    resetStats: () => monitor.reset(),
+    resetPosition,
+    toggleStats,
+    close: () => { settings.object.visible = false },
+  })
+  const theme = {
+    panel: '#18241d', border: '#405440', text: '#edf4eb', surface: '#304534',
+    hover: '#415e43', pressed: '#29412d', accent: '#bef69e', html: { controlHeight: 34 },
+  }
+  new HTMLRenderer(settingsModel, byId('settings'), { id: 'settings', theme })
+  const settings = new XRRenderer(settingsModel, THREE, { unit: .0025, theme })
+  settings.object.visible = false
+
   function apply(config) {
     if (!field || ['count', 'length', 'width', 'height', 'bladeWidth'].some((key) => active[key] !== config[key])) {
       const next = createField(config)
@@ -57,32 +70,18 @@ function start() {
     active = { ...config }
     measureAfter = Infinity
     timing = {}
-    byId('active').textContent = `Active: ${activeText()} · XR foveation ${active.foveation}%`
+    const workload = `${display(active.count)} blades · ${active.triangles} tri/blade · ${active.width} × ${active.length} m`
+    const effects = `H ${active.height} / W ${active.bladeWidth} cm · Wind ${active.wind ? active.strength + '%' : 'off'} · XR foveation ${active.foveation}%`
+    byId('active').textContent = `Active: ${workload} · ${effects}`
+    settingsModel.update('active-workload', { label: 'Active: ' + workload })
+    settingsModel.update('active-effects', { label: effects })
   }
 
   function resetPosition() {
-    navigation.reset()
-    if (settings.mesh.visible) placePanels()
+    if (renderer.xr.isPresenting) resetPending = true
+    else navigation.reset()
   }
 
-  function queue(config) {
-    queued = { ...config }
-  }
-
-  function safe() {
-    Object.assign(draft, defaults)
-    sync()
-    queue(draft)
-  }
-
-  const actions = [
-    ['Apply configuration', () => queue(draft)],
-    ['Safe defaults', safe],
-    ['Reset statistics', () => monitor.reset()],
-    ['Reset position', resetPosition],
-    ['Show / hide statistics', toggleStats],
-    ['Close settings', () => { settings.mesh.visible = false }],
-  ]
   const format = (value, unit = 'ms') => value == null ? 'N/A' : `${value.toFixed(2)} ${unit}`
   let timing = monitor.stats
   const report = [
@@ -126,42 +125,25 @@ function start() {
     }
     ctx.textAlign = 'left'
   })
-  const rowHeight = 42
-  const rowStart = 124
-  const settingsHeight = rowStart + (controls.length + actions.length) * rowHeight + 22
-  const settings = createPanel(800, settingsHeight, 1.2, (ctx) => {
-    ctx.fillText('Grass settings', 22, 27)
-    ctx.font = '20px system-ui'
-    ctx.fillText('Active: ' + activeText(), 22, 61, 756)
-    ctx.fillText(`Active XR foveation: ${active.foveation}%`, 22, 91)
-    ctx.font = '24px system-ui'
-    for (const [index, control] of controls.entries()) {
-      const y = rowStart + index * rowHeight + rowHeight / 2
-      ctx.fillText(control.label, 22, y)
-      ctx.fillText('−', 486, y)
-      ctx.fillText(display(draft[control.key]), 550, y)
-      ctx.fillText('+', 739, y)
-    }
-    for (const [index, [label]] of actions.entries()) {
-      ctx.fillText(label, 22, rowStart + (controls.length + index + .5) * rowHeight)
-    }
-  })
-  scene.add(settings.mesh, stats.mesh)
+  scene.add(settings.object, stats.mesh)
   const anchor = new THREE.Vector3()
   const direction = new THREE.Vector3()
-  function placePanels() {
-    const xrCamera = renderer.xr.getCamera()
-    anchor.copy(xrCamera.position)
-    rig.localToWorld(anchor)
-    direction.set(0, 0, -1).applyQuaternion(xrCamera.quaternion).applyQuaternion(rig.quaternion)
+  const headOrientation = new THREE.Quaternion()
+  const rigOrientation = new THREE.Quaternion()
+  let panelsNeedPlacement = false
+
+  function placePanels(viewerTransform) {
+    rig.localToWorld(anchor.copy(viewerTransform.position))
+    headOrientation.copy(viewerTransform.orientation).premultiply(rig.getWorldQuaternion(rigOrientation))
+    direction.set(0, 0, -1).applyQuaternion(headOrientation)
     direction.y = 0
     if (direction.lengthSq() < .001) direction.set(0, 0, -1)
     direction.normalize()
     const yaw = Math.atan2(-direction.x, -direction.z)
-    settings.mesh.position.copy(anchor).addScaledVector(direction, 1.65)
-    settings.mesh.rotation.y = yaw
-    stats.mesh.position.copy(settings.mesh.position)
-    if (settings.mesh.visible) {
+    settings.object.position.copy(anchor).addScaledVector(direction, 1.65)
+    settings.object.rotation.y = yaw
+    stats.mesh.position.copy(settings.object.position)
+    if (settings.object.visible) {
       stats.mesh.position.x += -direction.z * 1.16
       stats.mesh.position.z += direction.x * 1.16
     }
@@ -171,37 +153,20 @@ function start() {
   function toggleStats() {
     stats.mesh.visible = !stats.mesh.visible
     if (stats.mesh.visible) {
-      placePanels()
+      panelsNeedPlacement = true
       stats.draw()
     }
   }
 
   function toggleSettings() {
-    settings.mesh.visible = !settings.mesh.visible
-    if (settings.mesh.visible) {
-      placePanels()
-      settings.draw()
-    }
+    settings.object.visible = !settings.object.visible
+    if (settings.object.visible) panelsNeedPlacement = true
   }
 
-  function activate(u, v) {
-    const row = Math.floor((v * settingsHeight - rowStart) / rowHeight)
-    if (row < 0) return
-    const control = controls[row]
-    if (control) {
-      const x = u * 800
-      if (x >= 451 && x <= 526) draft[control.key] = shift(control, draft[control.key], -1)
-      if (x >= 704) draft[control.key] = shift(control, draft[control.key], 1)
-      sync()
-    } else {
-      actions[row - controls.length]?.[1]()
-    }
-    settings.draw()
-  }
   const pointers = [0, 1].map((index) => {
     const controller = renderer.xr.getController(index)
     rig.add(controller)
-    return createPanelPointer(controller, settings.mesh, activate)
+    return createXRPanelPointer(controller, settings, index)
   })
 
   function resize() {
@@ -214,12 +179,13 @@ function start() {
   window.addEventListener('resize', resize)
   document.addEventListener('visibilitychange', () => monitor.reset())
   renderer.xr.addEventListener('sessionstart', () => {
-    navigation.reset()
+    resetPending = true
     lastFrame = undefined
     monitor.reset()
   })
   renderer.xr.addEventListener('sessionend', () => {
-    settings.mesh.visible = false
+    settings.object.visible = false
+    resetPending = panelsNeedPlacement = false
     stats.mesh.visible = false
     settingsHeld = statsHeld = false
     resetPosition()
@@ -227,14 +193,11 @@ function start() {
     monitor.reset()
     resize()
   })
-  byId('apply').onclick = () => queue(draft)
-  byId('defaults').onclick = safe
   byId('position').onclick = resetPosition
   byId('reset-stats').onclick = () => monitor.reset()
   bindVRButton(renderer, byId('vr'), byId('status'))
 
-  sync()
-  apply(draft)
+  apply(defaults)
   resetPosition()
   resize()
   renderer.setAnimationLoop((time, xrFrame) => {
@@ -248,12 +211,17 @@ function start() {
         byId('status').textContent = 'Could not apply configuration: ' + error.message
         console.error(error)
       }
-      if (settings.mesh.visible) settings.draw()
     }
     const updateStart = performance.now()
     const dt = lastFrame === undefined ? 0 : Math.min(.05, Math.max(0, (time - lastFrame) / 1000))
     lastFrame = time
-    navigation.update(dt, xrFrame)
+    const viewerTransform = xrFrame?.getViewerPose(renderer.xr.getReferenceSpace())?.transform
+    if (resetPending && viewerTransform) {
+      navigation.reset(viewerTransform)
+      resetPending = false
+      panelsNeedPlacement = settings.object.visible || stats.mesh.visible
+    }
+    navigation.update(dt, viewerTransform)
     field.uniforms.time.value = time / 1000
     if (xrFrame) {
       let showSettings = false
@@ -268,6 +236,11 @@ function start() {
       if (showStats && !statsHeld) toggleStats()
       settingsHeld = showSettings
       statsHeld = showStats
+      if (panelsNeedPlacement && viewerTransform) {
+        placePanels(viewerTransform)
+        panelsNeedPlacement = false
+      }
+      if (settings.object.visible) settings.tick(dt)
       for (const pointer of pointers) pointer()
     }
     const update = performance.now() - updateStart

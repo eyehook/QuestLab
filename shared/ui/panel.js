@@ -28,34 +28,44 @@ export function createPanel(width, height, physicalWidth, paint) {
   }
 }
 
-export function createPanelPointer(controller, panel, activate) {
-  const pointer = new THREE.Mesh(new THREE.BoxGeometry(.003, .003, 1), new THREE.MeshBasicMaterial({ color: '#bef69e' }))
-  const ray = new THREE.Raycaster()
-  const hits = []
-  const rotation = new THREE.Matrix4()
-  controller.add(pointer)
-  controller.addEventListener('select', () => {
-    if (!panel.visible) return
-    const hit = intersect()
-    if (hit) activate(hit.uv.x, 1 - hit.uv.y)
+export function createXRPanelPointer(controller, panel, id) {
+  const beam = new THREE.Mesh(
+    new THREE.BoxGeometry(.003, .003, 1),
+    new THREE.MeshBasicMaterial({ color: '#bef69e' }),
+  )
+  const origin = new THREE.Vector3()
+  const direction = new THREE.Vector3()
+  let pressed = false
+  let registered = false
+  beam.visible = false
+  controller.add(beam)
+  controller.addEventListener('selectstart', () => { pressed = true })
+  controller.addEventListener('selectend', () => { pressed = false })
+  controller.addEventListener('disconnected', () => {
+    pressed = false
+    clear()
   })
 
-  function intersect() {
-    controller.updateWorldMatrix(true, false)
-    panel.updateWorldMatrix(true, false)
-    rotation.extractRotation(controller.matrixWorld)
-    ray.ray.origin.setFromMatrixPosition(controller.matrixWorld)
-    ray.ray.direction.set(0, 0, -1).applyMatrix4(rotation)
-    hits.length = 0
-    ray.intersectObject(panel, false, hits)
-    return hits[0]
+  function clear() {
+    if (registered) panel.removePointer(id)
+    registered = beam.visible = false
   }
 
   return function update() {
-    pointer.visible = panel.visible
-    if (!panel.visible || !controller.visible) return
-    const distance = intersect()?.distance ?? 2
-    pointer.scale.z = distance
-    pointer.position.z = -distance / 2
+    if (!panel.object.visible || !controller.visible) {
+      clear()
+      return
+    }
+    // Wait for an idle trigger before registering a newly shown pointer.
+    if (!registered && pressed) return
+    controller.updateWorldMatrix(true, false)
+    origin.setFromMatrixPosition(controller.matrixWorld)
+    direction.set(0, 0, -1).transformDirection(controller.matrixWorld)
+    const hit = panel.updatePointer(id, origin, direction, pressed).intersection
+    registered = true
+    beam.visible = true
+    const distance = hit?.distance ?? 2
+    beam.scale.z = distance
+    beam.position.z = -distance / 2
   }
 }

@@ -8,11 +8,11 @@ export function createNavigation(renderer, rig, camera, spawn, { moveSpeed, xrTu
   const orientation = new THREE.Quaternion()
   const rigOrientation = new THREE.Quaternion()
   const keys = new Set()
-  function reset() {
+  function reset(viewerTransform) {
     rig.rotation.y = 0
     rig.position.copy(spawn)
-    if (renderer.xr.isPresenting) {
-      rig.localToWorld(head.copy(renderer.xr.getCamera().position))
+    if (viewerTransform) {
+      rig.localToWorld(head.copy(viewerTransform.position))
       rig.position.x += spawn.x - head.x
       rig.position.z += spawn.z - head.z
     } else {
@@ -22,7 +22,7 @@ export function createNavigation(renderer, rig, camera, spawn, { moveSpeed, xrTu
   }
 
   window.addEventListener('keydown', (event) => {
-    if (event.target.matches('input, select, button, textarea') || event.altKey || event.metaKey || event.ctrlKey) return
+    if (event.composedPath()[0]?.matches?.('input, select, button, textarea') || event.altKey || event.metaKey || event.ctrlKey) return
     keys.add(event.code)
   })
   window.addEventListener('keyup', (event) => keys.delete(event.code))
@@ -39,16 +39,14 @@ export function createNavigation(renderer, rig, camera, spawn, { moveSpeed, xrTu
 
   return {
     reset,
-    update(dt, xrFrame) {
+    update(dt, viewerTransform) {
       const session = renderer.xr.getSession()
       let strafe = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
       let advance = Number(keys.has('KeyW')) - Number(keys.has('KeyS'))
       let turn = 0
-      let viewerTransform
       if (session) {
         strafe = 0
         advance = 0
-        viewerTransform = xrFrame?.getViewerPose(renderer.xr.getReferenceSpace())?.transform
         if (!viewerTransform) return
         for (const source of session.inputSources) {
           const axes = source.gamepad?.axes

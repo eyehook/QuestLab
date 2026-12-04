@@ -4,7 +4,7 @@ QuestLab contains independent Three.js and WebGL 2 benchmarks for Meta Quest 3. 
 
 ## Run locally
 
-Serve the repository root with `python3 -m http.server 8000` and open `http://localhost:8000/`. There is no build step. Three.js r180 is vendored under its MIT license.
+Serve the repository root with `python3 -m http.server 8000` and open `http://localhost:8000/`. There is no build step. Three.js r180 is vendored under its MIT license. Grass also bundles [Tactile 0.1.23](shared/vendor/tactile-0.1.23/README.md) for its desktop and VR settings.
 
 ## Preview on Quest over USB
 
@@ -22,14 +22,14 @@ In the repository's Pages settings, select **Deploy from a branch**, then **main
 ## Controls
 
 - Desktop: use WASD to walk at 5 m/s, drag the meadow to look, and use the settings sidebar. The left and right arrow keys also turn the camera.
-- Quest: select **Enter VR**. Use the left thumbstick to walk smoothly at up to 5 m/s and the right thumbstick to turn smoothly at up to 90°/s. Press A or click the right stick to toggle settings. Aim with either controller and use the trigger. Press X or click the left stick to toggle statistics independently.
-- Edit settings, then choose **Apply configuration** to activate the draft. Count, field dimensions, blade dimensions, and triangles per blade are independent. Choose 1, 3, 5, 7, or 9 triangles per blade. Safe defaults and reload use one triangle per blade. Check the active readout before recording results.
+- Quest: select **Enter VR**. Use the left thumbstick to walk smoothly at up to 5 m/s and the right thumbstick to turn smoothly at up to 90°/s. Press A or click the right stick to toggle settings. Aim with either controller, press the trigger to activate a control, and hold it to drag sliders. Press X or click the left stick to toggle statistics independently.
+- Edit settings, then choose **Apply** to activate the draft. Count, field dimensions, blade dimensions, and triangles per blade are independent. Choose 1, 3, 5, 7, or 9 triangles per blade. Safe defaults and reload use one triangle per blade. Check the active readout before recording results.
 - **XR foveation** requests fixed foveation from 0% (off) to 100% (maximum) in supported XR sessions. Desktop preview is unaffected. Safe defaults and reload request 0%.
 - **Reset position** returns you to the observation point. **Reset statistics** clears the measurement window. **Safe defaults** restores the initial 100,000-blade, 100 × 100 m field. Reloading also restores the initial settings.
 
 ## Implementation and measurement
 
-Grass-specific controls, seeded placement, and shaders live in `grass/src/`. Shared modules handle XR entry, navigation, controller panels and profiling. Grass uses an opaque, double-sided indexed ribbon with one matrix and one RGB color per instance. Each segmentation level samples the same tapered silhouette and GPU bending curve. More segments follow the curve more closely. With wind off, blades retain their resting curvature. Changing segmentation keeps the existing instance buffers and seeded distribution. The full field is submitted every frame.
+Grass-specific controls, seeded placement, and shaders live in `grass/src/`. Tactile renders one Grass settings model in the browser and in VR. Shared modules handle XR entry, navigation, controller rays, the VR statistics panel, and profiling. Grass uses an opaque, double-sided indexed ribbon with one matrix and one RGB color per instance. Each segmentation level samples the same tapered silhouette and GPU bending curve. More segments follow the curve more closely. With wind off, blades retain their resting curvature. Changing segmentation keeps the existing instance buffers and seeded distribution. The full field is submitted every frame.
 
 Logical grass totals count triangles and unique geometry vertices across all blades before stereo rendering. The logical vertex total describes the indexed geometry workload. Actual shader invocations depend on the GPU and its vertex reuse. The memory estimate covers the grass geometry attributes, indices, and instance buffers. Timing collection resumes 500 ms after the first render following an apply.
 
